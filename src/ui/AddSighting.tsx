@@ -2,8 +2,8 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { SPECIES, SPECIES_BY_ID } from '../data/species';
 import { RARITY } from '../data/types';
 import { shrinkImage } from '../game/photos';
-import { RESIGHT_XP, starsFor } from '../game/progression';
-import { addSighting, today, useSave, type SightingResult } from '../game/store';
+import { RESIGHT_XP, starsFor, TRAIN_PER_SIGHTING } from '../game/progression';
+import { addSighting, DuplicatePhotoError, today, useSave, type SightingResult } from '../game/store';
 import { BirdView } from './BirdView';
 import { Icon, RarityBadge, Sheet, StarRow, Thumb, TypeBadge } from './common';
 
@@ -50,8 +50,12 @@ export function AddSighting({ preset, onClose, onDone }: { preset?: string; onCl
     setBusy(true);
     try {
       onDone(await addSighting(species, photo, date || today(), place));
-    } catch {
-      setError('Speichern fehlgeschlagen. Ist der Gerätespeicher voll?');
+    } catch (err) {
+      setError(
+        err instanceof DuplicatePhotoError
+          ? 'Dieses Foto hast du für diese Art schon verwendet. Als Beleg zählt nur ein neues Bild.'
+          : 'Speichern fehlgeschlagen. Ist der Gerätespeicher voll?',
+      );
       setBusy(false);
     }
   };
@@ -137,8 +141,11 @@ export function AddSighting({ preset, onClose, onDone }: { preset?: string; onCl
               </div>
               {error && <p className="error">{error}</p>}
               <button className="btn" onClick={submit} disabled={busy}>
-                {save.birds[chosen.id] ? `Sichtung eintragen · +${RESIGHT_XP} Erfahrung` : 'Zur Sammlung hinzufügen'}
+                {save.birds[chosen.id] ? 'Sichtung eintragen' : 'Zur Sammlung hinzufügen'}
               </button>
+              {save.birds[chosen.id] && (
+                <p className="hint center">Bringt +{RESIGHT_XP} Erfahrung und {TRAIN_PER_SIGHTING} Trainingseinheiten für diese Art.</p>
+              )}
             </>
           )}
         </div>
@@ -170,6 +177,7 @@ export function Reveal({ result, onClose }: { result: SightingResult; onClose():
           {result.isNew && <li><b>+{RARITY[sp.rarity].points}</b> Sammelpunkte</li>}
           <li><b>+{result.feathers}</b> Federn</li>
           {result.xp > 0 && <li><b>+{result.xp}</b> Erfahrung</li>}
+          {result.trainings > 0 && <li><b>+{result.trainings}</b> Training</li>}
           {result.levelUps > 0 && owned && <li className="up">Stufe {owned.level} erreicht</li>}
           {result.starUp && <li className="up"><StarRow stars={starsFor(result.count)} size={14} /> Neuer Stern</li>}
         </ul>

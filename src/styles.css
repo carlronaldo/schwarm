@@ -88,6 +88,7 @@ img { display: block; }
   border-radius: 17px; background: var(--accent); color: #fff; font-size: 17px; font-weight: 600; letter-spacing: -0.01em;
   transition: transform 0.18s var(--ease), opacity 0.2s;
 }
+.btn svg { flex: none; }
 .btn:active:not(:disabled) { transform: scale(0.965); }
 .btn:disabled { opacity: 0.38; }
 .btn.secondary { background: color-mix(in srgb, var(--accent) 13%, transparent); color: var(--accent); }
@@ -98,7 +99,7 @@ img { display: block; }
 .btn.small { min-height: 44px; font-size: 15px; border-radius: 14px; }
 .btn .cost { display: inline-flex; align-items: center; gap: 3px; margin-left: 4px; padding: 3px 8px; border-radius: 99px; background: rgba(255, 255, 255, 0.22); font-size: 13px; }
 .actions { display: flex; gap: 10px; margin-top: 4px; }
-.actions .btn { flex: 1; white-space: nowrap; padding: 0 12px; }
+.actions .btn { flex: 1 1 0; min-width: 0; white-space: nowrap; padding: 0 12px; }
 .detail .actions .btn:first-child:not(:only-child) { flex: 1.5; }
 
 .link { display: inline-flex; align-items: center; gap: 4px; color: var(--accent); font-size: 15px; font-weight: 600; }
@@ -275,6 +276,9 @@ img { display: block; }
 .level-num.flash { animation: flash 0.9s var(--ease); }
 @keyframes flash { 30% { transform: scale(1.25); color: var(--accent); } }
 .level-xp { flex: 1; display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--text2); font-weight: 500; }
+.train-note { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin-top: 12px; padding: 11px 13px; border-radius: 15px; background: var(--fill); font-size: 13px; line-height: 1.4; color: var(--text2); }
+.train-note.ready { background: color-mix(in srgb, #30b65a 13%, transparent); color: var(--text); }
+.train-note b { font-weight: 800; }
 .star-row { display: flex; align-items: center; gap: 10px; margin: 14px 0; font-size: 13px; color: var(--text2); }
 
 .stat { display: grid; grid-template-columns: 76px 1fr 44px; align-items: center; gap: 10px; padding: 5px 0; font-size: 14px; }
@@ -471,6 +475,68 @@ img { display: block; }
 .overlay-card .btn { margin-top: 10px; }
 .overlay-card.won > svg { color: var(--gold); }
 .overlay-card.lost > svg { color: var(--text3); }
+
+/* ───────── Schwarmschlacht ───────── */
+
+.swarm-summary { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
+.swarm-title { font-size: 17px; font-weight: 700; letter-spacing: -0.01em; }
+.swarm-figures { display: flex; gap: 18px; font-size: 13px; color: var(--text2); }
+.swarm-figures b { display: block; font-size: 24px; font-weight: 800; letter-spacing: -0.02em; color: var(--text); font-variant-numeric: tabular-nums; }
+.role-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.role-chip {
+  display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px; border-radius: 99px; font-size: 12px; font-weight: 600;
+  color: color-mix(in srgb, var(--c) 82%, var(--text)); background: color-mix(in srgb, var(--c) 15%, transparent);
+}
+.role-chip b { font-weight: 800; font-variant-numeric: tabular-nums; }
+.panel.flat { margin-top: 0; padding: 14px 16px 2px; }
+.roles b small { font-weight: 500; color: var(--text2); font-size: 13px; }
+
+.swarm-setup { z-index: 60; }
+.swarm-setup .page { padding-bottom: calc(34px + var(--safe-b)); }
+.swarm-setup .panel.side { border-left: 5px solid var(--sc); padding-bottom: 6px; }
+.swarm-setup .panel.side.mine { --sc: #ff5f33; }
+.swarm-setup .panel.side.theirs { --sc: #3b82f6; }
+.versus { text-align: center; font-size: 13px; font-weight: 700; color: var(--text3); text-transform: uppercase; letter-spacing: 0.14em; margin: 10px 0 -2px; }
+.swarm-setup .field-title { margin: 20px 4px 8px; }
+.tactics { display: flex; flex-direction: column; gap: 8px; }
+.tactic {
+  text-align: left; padding: 13px 15px; border-radius: 18px; background: var(--surface); box-shadow: inset 0 0 0 1.5px transparent;
+  transition: box-shadow 0.2s, background 0.2s, transform 0.18s var(--ease);
+}
+.tactic:active { transform: scale(0.98); }
+.tactic b { display: block; font-size: 16px; font-weight: 700; }
+.tactic span { font-size: 13px; color: var(--text2); }
+.tactic.on { background: color-mix(in srgb, var(--accent) 10%, var(--surface)); box-shadow: inset 0 0 0 2px var(--accent); }
+.btn.start { margin-top: 16px; }
+
+.swarm { overflow: hidden; }
+.swarm-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.swarm-hud { position: absolute; left: 12px; right: 12px; display: flex; gap: 10px; }
+.swarm-hud.top { top: calc(var(--safe-t) + 12px); align-items: flex-start; }
+.swarm-hud.bottom { bottom: calc(var(--safe-b) + 14px); flex-direction: column; }
+.swarm-side {
+  flex: 1; padding: 10px 12px 8px; border-radius: 18px; background: var(--glass); border: 1px solid var(--glass-line);
+  -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.08);
+  transition: box-shadow 0.3s;
+}
+.swarm-side small { display: block; margin-top: 5px; font-size: 11px; font-weight: 600; color: var(--text2); }
+.swarm-side.rallying, .rallying > .swarm-side { box-shadow: 0 0 0 2px var(--gold), 0 6px 24px color-mix(in srgb, var(--gold) 45%, transparent); }
+.swarm-clock {
+  min-width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; font-size: 16px; font-weight: 800; font-variant-numeric: tabular-nums;
+  background: var(--glass); border: 1px solid var(--glass-line); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
+}
+.swarm-controls { display: flex; gap: 8px; align-items: center; }
+.swarm-controls .btn { width: auto; white-space: nowrap; }
+.swarm-controls .btn.rally { flex: 1; background: linear-gradient(150deg, #ffb340, #ff7a1a); box-shadow: 0 8px 22px rgba(255, 140, 30, 0.4); }
+.swarm-controls .btn.rally:disabled { background: var(--fill); color: var(--text2); box-shadow: none; opacity: 1; }
+.swarm-controls .btn.plain { width: 44px; padding: 0; }
+.swarm-controls .btn.plain.danger { width: auto; padding: 0 10px; }
+
+.hero-bird { display: flex; align-items: center; gap: 10px; padding: 8px 16px 8px 8px; border-radius: 18px; background: var(--fill); text-align: left; }
+.hero-bird .thumb { width: 56px; height: 56px; }
+.hero-bird small { display: block; font-size: 11px; font-weight: 650; color: var(--text2); text-transform: uppercase; letter-spacing: 0.04em; }
+.hero-bird b { display: block; font-size: 16px; }
+.hero-bird em { font-style: normal; font-size: 13px; color: var(--text2); }
 
 /* ───────── Profil ───────── */
 

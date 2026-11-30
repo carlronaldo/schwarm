@@ -1,9 +1,9 @@
 import { useSyncExternalStore } from 'react';
 import { SPECIES, SPECIES_BY_ID } from '../data/species';
 import { RARITY } from '../data/types';
-import { deletePhoto, savePhoto } from './photos';
+import { deletePhoto, photoFingerprint, savePhoto } from './photos';
 import {
-  applyXp, RESIGHT_FEATHERS, RESIGHT_XP, starsFor, TEAM_SIZE, TRAIN_COST, TRAIN_XP,
+  applyXp, MAX_LEVEL, RESIGHT_FEATHERS, RESIGHT_XP, starsFor, TEAM_SIZE, TRAIN_COST, TRAIN_PER_SIGHTING, TRAIN_XP,
 } from './progression';
 
 export interface Sighting {
@@ -12,12 +12,16 @@ export interface Sighting {
   date: string;
   place?: string;
   photoId: string;
+  /** Fingerabdruck des Fotos, um doppelte Belege zu erkennen */
+  hash?: string;
 }
 
 export interface OwnedBird {
   id: string;
   level: number;
   xp: number;
+  /** Freie Trainingseinheiten – es gibt sie nur für erneute, per Foto belegte Sichtungen */
+  trainings: number;
   sightings: Sighting[];
 }
 
@@ -29,11 +33,13 @@ export interface Save {
   team: string[];
   wins: number;
   losses: number;
+  swarmWins: number;
+  swarmLosses: number;
 }
 
 const KEY = 'schwarm-save-v1';
 
-const fresh = (): Save => ({ v: 1, name: '', feathers: 0, birds: {}, team: [], wins: 0, losses: 0 });
+const fresh = (): Save => ({ v: 1, name: '', feathers: 0, birds: {}, team: [], wins: 0, losses: 0, swarmWins: 0, swarmLosses: 0 });
 
 function sanitize(raw: unknown): Save {
   const base = fresh();
@@ -42,13 +48,23 @@ function sanitize(raw: unknown): Save {
   const birds: Record<string, OwnedBird> = {};
   for (const [id, b] of Object.entries(r.birds ?? {})) {
     if (!SPECIES_BY_ID[id] || !b || !Array.isArray(b.sightings) || b.sightings.length === 0) continue;
+    const sightings = b.sightings
+      .filter((s) => s && typeof s.photoId === 'string')
+      .map((s) => ({
+        id: String(s.id), date: String(s.date), place: s.place ? String(s.place) : undefined, photoId: s.photoId,
+        hash: typeof s.hash === 'string' ? s.hash : undefined,
+      }));
+    if (sightings.length === 0) continue;
+    // Ältere Spielstände kennen noch keine Trainingseinheiten: bisherige Wiedersichtungen zählen nachträglich.
+    const trainings = typeof b.trainings === 'number' && Number.isFinite(b.trainings)
+      ? Math.max(0, Math.floor(b.trainings))
+      : (sightings.length - 1) * TRAIN_PER_SIGHTING;
     birds[id] = {
       id,
       level: Math.min(50, Math.max(1, Math.floor(Number(b.level) || 1))),
       xp: Math.max(0, Math.floor(Number(b.xp) || 0)),
-      sightings: b.sightings
-        .filter((s) => s && typeof s.photoId === 'string')
-        .map((s) => ({ id: String(s.id), date: String(s.date), place: s.place ? String(s.place) : undefined, photoId: s.photoId })),
+      trainings,
+      sightings,
     };
   }
   return {
@@ -59,6 +75,8 @@ function sanitize(raw: unknown): Save {
     team: (Array.isArray(r.team) ? r.team : []).filter((id) => birds[id]).slice(0, TEAM_SIZE),
     wins: Math.max(0, Math.floor(Number(r.wins) || 0)),
     losses: Math.max(0, Math.floor(Number(r.losses) || 0)),
+    swarmWins: Math.max(0, Math.floor(Number(r.swarmWins) || 0)),
+    swarmLosses: Math.max(0, Math.floor(Number(r.swarmLosses) || 0)),
   };
 }
 
@@ -114,23 +132,31 @@ export interface SightingResult {
   starUp: boolean;
   stars: number;
   count: number;
+  /** neu freigeschaltete Trainingseinheiten */
+  trainings: number;
 }
+
+/** Dasselbe Foto wurde für diese Art schon einmal als Beleg verwendet. */
+export class DuplicatePhotoError extends Error {}
 
 export async function addSighting(speciesId: string, photo: Blob, date: string, place: string): Promise<SightingResult> {
   const sp = SPECIES_BY_ID[speciesId];
   if (!sp) throw new Error('Unbekannte Art');
+  // Jede Sichtung braucht ein eigenes Bild als Beleg
+  const hash = await photoFingerprint(photo);
+  if (state.birds[speciesId]?.sightings.some((s) => s.hash === hash)) throw new DuplicatePhotoError();
   const photoId = uid();
   await savePhoto(photoId, photo);
   // Den Browser bitten, die Sammlung nicht bei Speicherknappheit zu löschen
   void navigator.storage?.persist?.().catch(() => {});
-  const sighting: Sighting = { id: uid(), date, place: place.trim() || undefined, photoId };
+  const sighting: Sighting = { id: uid(), date, place: place.trim() || undefined, photoId, hash };
   const existing = state.birds[speciesId];
   if (!existing) {
     const feathers = RARITY[sp.rarity].feathers;
-    const bird: OwnedBird = { id: speciesId, level: 1, xp: 0, sightings: [sighting] };
+    const bird: OwnedBird = { id: speciesId, level: 1, xp: 0, trainings: 0, sightings: [sighting] };
     const team = state.team.length < TEAM_SIZE ? [...state.team, speciesId] : state.team;
     commit({ ...state, feathers: state.feathers + feathers, birds: { ...state.birds, [speciesId]: bird }, team });
-    return { speciesId, isNew: true, feathers, xp: 0, levelUps: 0, starUp: false, stars: 1, count: 1 };
+    return { speciesId, isNew: true, feathers, xp: 0, levelUps: 0, starUp: false, stars: 1, count: 1, trainings: 0 };
   }
   const before = starsFor(existing.sightings.length);
   const sightings = [...existing.sightings, sighting];
@@ -139,11 +165,14 @@ export async function addSighting(speciesId: string, photo: Blob, date: string, 
   commit({
     ...state,
     feathers: state.feathers + RESIGHT_FEATHERS,
-    birds: { ...state.birds, [speciesId]: { ...existing, sightings, level: grown.level, xp: grown.xp } },
+    birds: {
+      ...state.birds,
+      [speciesId]: { ...existing, sightings, level: grown.level, xp: grown.xp, trainings: existing.trainings + TRAIN_PER_SIGHTING },
+    },
   });
   return {
     speciesId, isNew: false, feathers: RESIGHT_FEATHERS, xp: RESIGHT_XP, levelUps: grown.ups,
-    starUp: after > before, stars: after, count: sightings.length,
+    starUp: after > before, stars: after, count: sightings.length, trainings: TRAIN_PER_SIGHTING,
   };
 }
 
@@ -159,22 +188,28 @@ export async function removeSighting(speciesId: string, sightingId: string) {
     delete birds[speciesId];
     team = team.filter((id) => id !== speciesId);
   } else {
-    birds[speciesId] = { ...bird, sightings };
+    // Mit der Sichtung verfallen auch ihre noch nicht genutzten Trainingseinheiten
+    birds[speciesId] = { ...bird, sightings, trainings: Math.max(0, bird.trainings - TRAIN_PER_SIGHTING) };
   }
   commit({ ...state, birds, team });
   await deletePhoto(gone.photoId);
 }
 
-export function train(speciesId: string): number {
+/**
+ * Trainiert einen Vogel. Das geht nur mit einer freien Trainingseinheit – und die gibt es
+ * ausschließlich für eine erneute, per Foto belegte Sichtung der Art.
+ * Rückgabe: true, wenn trainiert wurde.
+ */
+export function train(speciesId: string): boolean {
   const bird = state.birds[speciesId];
-  if (!bird || state.feathers < TRAIN_COST) return 0;
+  if (!bird || bird.trainings <= 0 || bird.level >= MAX_LEVEL || state.feathers < TRAIN_COST) return false;
   const grown = applyXp(bird.level, bird.xp, TRAIN_XP);
   commit({
     ...state,
     feathers: state.feathers - TRAIN_COST,
-    birds: { ...state.birds, [speciesId]: { ...bird, level: grown.level, xp: grown.xp } },
+    birds: { ...state.birds, [speciesId]: { ...bird, level: grown.level, xp: grown.xp, trainings: bird.trainings - 1 } },
   });
-  return grown.ups;
+  return true;
 }
 
 export function toggleTeam(speciesId: string) {
@@ -221,6 +256,24 @@ export function applyBattle(won: boolean, teamIds: string[], foeAvgLevel: number
   commit({
     ...state, birds, feathers: state.feathers + feathers,
     wins: state.wins + (won ? 1 : 0), losses: state.losses + (won ? 0 : 1),
+  });
+  return { won, feathers, xp, ups };
+}
+
+/** Belohnung nach einer Schwarmschlacht: Federn und etwas Erfahrung für alle Vögel. */
+export function applySwarm(won: boolean): BattleReward {
+  const xp = won ? 12 : 5;
+  const feathers = won ? 30 : 10;
+  const birds = { ...state.birds };
+  const ups: BattleReward['ups'] = [];
+  for (const b of Object.values(state.birds)) {
+    const grown = applyXp(b.level, b.xp, xp);
+    if (grown.ups > 0) ups.push({ id: b.id, from: b.level, to: grown.level });
+    birds[b.id] = { ...b, level: grown.level, xp: grown.xp };
+  }
+  commit({
+    ...state, birds, feathers: state.feathers + feathers,
+    swarmWins: state.swarmWins + (won ? 1 : 0), swarmLosses: state.swarmLosses + (won ? 0 : 1),
   });
   return { won, feathers, xp, ups };
 }
@@ -279,5 +332,7 @@ export function trophies(save: Save): Trophy[] {
     t('win', 'Erster Sieg', 'Gewinne einen Kampf', save.wins, 1),
     t('pro', 'Arena-Profi', 'Gewinne 10 Kämpfe', save.wins, 10),
     t('coach', 'Trainer', 'Bringe einen Vogel auf Stufe 10', maxLevel, 10),
+    t('swarm', 'Schwarmführer', 'Gewinne eine Schwarmschlacht', save.swarmWins, 1),
+    t('swarm5', 'Herr der Lüfte', 'Gewinne 5 Schwarmschlachten', save.swarmWins, 5),
   ];
 }

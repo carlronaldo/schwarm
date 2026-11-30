@@ -4,6 +4,8 @@ export const MAX_LEVEL = 50;
 export const TEAM_SIZE = 3;
 export const TRAIN_COST = 15;
 export const TRAIN_XP = 45;
+/** So viele Trainingseinheiten schaltet jede erneute, per Foto belegte Sichtung einer Art frei. */
+export const TRAIN_PER_SIGHTING = 3;
 export const RESIGHT_XP = 60;
 export const RESIGHT_FEATHERS = 8;
 

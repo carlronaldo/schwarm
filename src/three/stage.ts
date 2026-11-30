@@ -22,6 +22,8 @@ export interface StageOptions {
   distance?: number;
   height?: number;
   fov?: number;
+  /** false = kein Boden und damit kein Schatten (für freigestellte Einzelbilder) */
+  ground?: boolean;
 }
 
 export function createStage(canvas: HTMLCanvasElement, opts: StageOptions = {}): Stage {
@@ -63,7 +65,7 @@ export function createStage(canvas: HTMLCanvasElement, opts: StageOptions = {}):
   const ground = new THREE.Mesh(groundGeo, groundMat);
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
-  scene.add(ground);
+  if (opts.ground !== false) scene.add(ground);
 
   const target = new THREE.Vector3(...(opts.target ?? [0, 0.98, 0]));
   const distance = opts.distance ?? 6.6;

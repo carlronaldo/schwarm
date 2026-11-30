@@ -4,7 +4,8 @@ import { TYPE_INFO, TYPE_ORDER } from '../data/types';
 import { wildTeam, type SideSetup } from '../game/battle';
 import { starsFor, TEAM_SIZE } from '../game/progression';
 import { setTeamSlot, useSave } from '../game/store';
-import { challengeLink, decodeTeam, encodeTeam, teamOf } from '../game/teamcode';
+import { avgLevel, MAX_PER_SPECIES, ROLES, rolesOf, strength, swarmOf, unitCount, wildSwarm, type SwarmSetup } from '../game/swarm';
+import { challengeLink, decodeChallenge, encodeChallenge, teamOf } from '../game/teamcode';
 import { Feathers, Icon, Segmented, Sheet, StarRow, Thumb, TypeBadge } from './common';
 
 export interface BattleSetup {
@@ -12,6 +13,11 @@ export interface BattleSetup {
   foe: SideSetup;
   /** true = ein Freund spielt am selben Gerät mit */
   foeHuman: boolean;
+}
+
+export interface SwarmMatch {
+  you: SwarmSetup;
+  foe: SwarmSetup;
 }
 
 function TeamPreview({ side }: { side: SideSetup }) {
@@ -31,26 +37,56 @@ function TeamPreview({ side }: { side: SideSetup }) {
   );
 }
 
-export function Arena({ onBattle, challenge, onChallengeUsed }: { onBattle(s: BattleSetup): void; challenge: string | null; onChallengeUsed(): void }) {
+/** Kurzüberblick über einen Schwarm: Größe, Stärke und Rollenverteilung. */
+export function SwarmSummary({ swarm, title }: { swarm: SwarmSetup; title?: string }) {
+  const n = unitCount(swarm);
+  return (
+    <div className="swarm-summary">
+      {title && <b className="swarm-title">{title}</b>}
+      <div className="swarm-figures">
+        <span><b>{n}</b> {n === 1 ? 'Vogel' : 'Vögel'}</span>
+        <span><b>{swarm.birds.length}</b> {swarm.birds.length === 1 ? 'Art' : 'Arten'}</span>
+        <span><b>{strength(swarm).toLocaleString('de-DE')}</b> Stärke</span>
+      </div>
+      <div className="role-chips">
+        {rolesOf(swarm).map((r) => (
+          <span key={r.type} className="role-chip" style={{ '--c': TYPE_INFO[r.type].color } as CSSProperties} title={ROLES[r.type].desc}>
+            <b>{r.count}</b> {ROLES[r.type].name}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function Arena({ onBattle, onSwarm, challenge, onChallengeUsed }: {
+  onBattle(s: BattleSetup): void;
+  onSwarm(m: SwarmMatch): void;
+  challenge: string | null;
+  onChallengeUsed(): void;
+}) {
   const save = useSave();
   const me = teamOf(save);
+  const mySwarm = useMemo(() => swarmOf(save), [save]);
   const [slot, setSlot] = useState<number | null>(null);
   const [friendOpen, setFriendOpen] = useState(!!challenge);
+  const [rolesOpen, setRolesOpen] = useState(false);
   const [code, setCode] = useState(challenge ?? '');
   const [control, setControl] = useState<'ki' | 'freund'>('ki');
   const [shared, setShared] = useState('');
 
-  const foe = useMemo(() => (code.trim() ? decodeTeam(code) : null), [code]);
+  const foe = useMemo(() => (code.trim() ? decodeChallenge(code) : null), [code]);
   const ready = me.team.length > 0;
+  const swarmSize = unitCount(mySwarm);
   const avg = ready ? me.team.reduce((n, t) => n + t.level, 0) / me.team.length : 1;
   const ownedList = Object.values(save.birds).sort((a, b) => b.level - a.level || a.id.localeCompare(b.id));
 
   const share = async () => {
-    const link = challengeLink(encodeTeam(me));
-    const text = `${save.name || 'Jemand'} fordert dich zu einem Vogel-Duell in Schwarm heraus!`;
+    const link = challengeLink(encodeChallenge(save));
+    const text = `${save.name || 'Jemand'} fordert dich in Schwarm heraus – Duell oder Schwarmschlacht!`;
     try {
       if (navigator.share) {
-        await navigator.share({ title: 'Schwarm-Duell', text, url: link });
+        await navigator.share({ title: 'Schwarm-Herausforderung', text, url: link });
         return;
       }
       await navigator.clipboard.writeText(link);
@@ -69,7 +105,7 @@ export function Arena({ onBattle, challenge, onChallengeUsed }: { onBattle(s: Ba
     <div className="page">
       <header className="page-head">
         <div>
-          <p className="eyebrow">{save.wins} Siege · {save.losses} Niederlagen</p>
+          <p className="eyebrow">{save.wins + save.swarmWins} Siege · {save.losses + save.swarmLosses} Niederlagen</p>
           <h1>Arena</h1>
         </div>
         <Feathers count={save.feathers} />
@@ -115,19 +151,38 @@ export function Arena({ onBattle, challenge, onChallengeUsed }: { onBattle(s: Ba
       </section>
 
       <section className="panel">
-        <h3>Training</h3>
-        <p className="lead">Tritt gegen einen wilden Schwarm an, der zu deiner Stärke passt. Jeder Kampf bringt Erfahrung und Federn.</p>
+        <h3>Duell</h3>
+        <p className="lead">Drei gegen drei, Zug um Zug: Tritt gegen einen wilden Trupp an, der zu deiner Stärke passt.</p>
         <button className="btn" disabled={!ready} onClick={() => onBattle({ you: me, foe: wildTeam(me.team.length, avg), foeHuman: false })}>
           <Icon name="arena" size={20} /> Training starten
         </button>
       </section>
 
+      <section className="panel swarm-panel">
+        <div className="panel-head">
+          <h3>Schwarmschlacht</h3>
+          <span className="hint">{save.swarmWins} gewonnen</span>
+        </div>
+        <p className="lead">
+          Deine ganze Sammlung zieht gemeinsam in die Schlacht. Jedes Foto zählt als ein Vogel (höchstens {MAX_PER_SPECIES} je Art) – wer mehr
+          sichtet, führt den größeren Schwarm.
+        </p>
+        {swarmSize > 0 ? <SwarmSummary swarm={mySwarm} /> : <p className="hint">Noch kein Vogel im Schwarm.</p>}
+        <button className="btn" disabled={swarmSize === 0} onClick={() => onSwarm({ you: mySwarm, foe: wildSwarm(swarmSize, avgLevel(mySwarm)) })}>
+          <Icon name="swarm" size={20} /> Gegen wilden Schwarm
+        </button>
+        <button className="btn plain small" onClick={() => setRolesOpen(true)}>Wer macht was in der Schlacht?</button>
+      </section>
+
       <section className="panel">
         <h3>Gegen Freunde</h3>
-        <p className="lead">Schick deinem Freund einen Link mit deinem Team – oder gib seinen Code ein und tritt gegen seine Vögel an.</p>
+        <p className="lead">
+          Ein Link genügt: Dein Freund kann damit gegen dein Team antreten oder seinen Schwarm gegen deinen schicken. Mit seinem Link geht es
+          umgekehrt.
+        </p>
         <div className="actions">
           <button className="btn secondary" disabled={!ready} onClick={share}>
-            <Icon name="share" size={19} /> Team teilen
+            <Icon name="share" size={19} /> Link teilen
           </button>
           <button className="btn secondary" disabled={!ready} onClick={() => setFriendOpen(true)}>
             <Icon name="down" size={19} /> Code eingeben
@@ -173,30 +228,61 @@ export function Arena({ onBattle, challenge, onChallengeUsed }: { onBattle(s: Ba
         </Sheet>
       )}
 
+      {rolesOpen && (
+        <Sheet title="Rollen in der Schlacht" onClose={() => setRolesOpen(false)}>
+          <ul className="moves roles">
+            {TYPE_ORDER.map((t) => (
+              <li key={t} style={{ '--c': TYPE_INFO[t].color } as CSSProperties}>
+                <i />
+                <div>
+                  <b>{ROLES[t].name} <small>· {TYPE_INFO[t].name}</small></b>
+                  <span>{ROLES[t].desc}</span>
+                </div>
+              </li>
+            ))}
+          </ul>
+          <p className="hint">Die Typ-Vorteile aus dem Duell gelten auch hier.</p>
+        </Sheet>
+      )}
+
       {friendOpen && (
-        <Sheet title="Freund herausfordern" onClose={closeFriend}>
+        <Sheet title="Freund herausfordern" onClose={closeFriend} tall>
           <label className="field">
             <span>Code oder Link deines Freundes</span>
-            <textarea value={code} onChange={(e) => setCode(e.target.value)} rows={2} placeholder="SW1-…" autoCapitalize="off" autoCorrect="off" spellCheck={false} />
+            <textarea value={code} onChange={(e) => setCode(e.target.value)} rows={3} placeholder="SW2-…" autoCapitalize="off" autoCorrect="off" spellCheck={false} />
           </label>
-          {code.trim() && !foe && <p className="error">Das ist kein gültiger Team-Code.</p>}
+          {code.trim() && !foe && <p className="error">Das ist kein gültiger Code.</p>}
           {foe && (
             <>
-              <h3 className="field-title">Team von {foe.name}</h3>
-              <TeamPreview side={foe} />
-              <h3 className="field-title">Wer steuert das gegnerische Team?</h3>
-              <Segmented<'ki' | 'freund'> value={control} onChange={setControl} options={[{ id: 'ki', label: 'Die App' }, { id: 'freund', label: 'Freund, selbes Gerät' }]} />
+              <h3 className="field-title">Duell gegen das Team von {foe.name}</h3>
+              <TeamPreview side={foe.team} />
+              <Segmented<'ki' | 'freund'> value={control} onChange={setControl} options={[{ id: 'ki', label: 'Die App steuert' }, { id: 'freund', label: 'Freund, selbes Gerät' }]} />
               <button
                 className="btn"
                 disabled={!ready}
                 onClick={() => {
-                  onBattle({ you: me, foe, foeHuman: control === 'freund' });
+                  onBattle({ you: me, foe: foe.team, foeHuman: control === 'freund' });
                   closeFriend();
                 }}
               >
                 <Icon name="arena" size={20} /> Duell starten
               </button>
-              {!ready && <p className="hint">Du brauchst mindestens einen Vogel im Team.</p>}
+
+              <h3 className="field-title">Schwarmschlacht</h3>
+              <div className="panel flat">
+                <SwarmSummary swarm={foe.swarm} title={`Schwarm von ${foe.name}`} />
+              </div>
+              <button
+                className="btn secondary"
+                disabled={swarmSize === 0}
+                onClick={() => {
+                  onSwarm({ you: mySwarm, foe: foe.swarm });
+                  closeFriend();
+                }}
+              >
+                <Icon name="swarm" size={20} /> Schwarmschlacht starten
+              </button>
+              {!ready && <p className="hint">Du brauchst mindestens einen Vogel.</p>}
             </>
           )}
         </Sheet>

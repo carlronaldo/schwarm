@@ -12,6 +12,8 @@ export interface BirdRig {
   species: Species;
   update(time: number, dt: number): void;
   play(anim: Anim): void;
+  /** Feste Haltung für Einzelbilder: Flügelstellung, auf Wunsch im Flug (ohne Beine und Stange). */
+  pose(flap: number, flying: boolean): void;
   dispose(): void;
 }
 
@@ -166,6 +168,7 @@ export function buildBird(sp: Species): BirdRig {
   const toWorld = (y: number, z: number) => new THREE.Vector3(0, bodyY + y * cosP + z * sinP, -y * sinP + z * cosP);
 
   const bird = new THREE.Group();
+  const groundParts: THREE.Object3D[] = [];
 
   // ── Rumpf ──
   const body = new THREE.Group();
@@ -371,6 +374,7 @@ export function buildBird(sp: Species): BirdRig {
       leg.add(web);
     }
     bird.add(leg);
+    groundParts.push(leg);
   }
 
   // ── Sitzstange, falls der Schwanz sonst im Boden stecken würde ──
@@ -389,18 +393,22 @@ export function buildBird(sp: Species): BirdRig {
     bar.rotation.z = Math.PI / 2;
     bar.position.y = lift - r;
     model.add(bar);
+    groundParts.push(bar);
     for (const side of [1, -1]) {
       const cap = mesh(new THREE.CylinderGeometry(r * 0.82, r * 0.82, 0.02, 16), woodLight);
       cap.rotation.z = Math.PI / 2;
       cap.position.set(side * (span / 2 + 0.005), lift - r, 0);
       model.add(cap);
+      groundParts.push(cap);
     }
     const pole = mesh(new THREE.CylinderGeometry(r * 0.8, r * 0.95, lift - r, 14), wood);
     pole.position.y = (lift - r) / 2;
     model.add(pole);
+    groundParts.push(pole);
     const foot = mesh(new THREE.CylinderGeometry(0.42, 0.46, 0.06, 28), wood);
     foot.position.y = 0.03;
     model.add(foot);
+    groundParts.push(foot);
   }
 
   // ── Auf einheitliche Größe bringen: Füße auf y = 0, Figur etwa 2 Einheiten groß ──
@@ -509,6 +517,16 @@ export function buildBird(sp: Species): BirdRig {
     play(name) {
       if (name !== 'faint') fainted = false;
       act = { name, t: 0 };
+    },
+    pose(flap, flying) {
+      act = null;
+      update(0.4, 0);
+      for (const g of groundParts) g.visible = !flying;
+      anim.rotation.x = flying ? 0.3 : 0;
+      for (const w of wings) {
+        w.pivot.rotation.z = w.side * flap;
+        w.pivot.scale.setScalar(flying ? 1.25 : 1);
+      }
     },
     dispose() {
       trash.forEach((d) => d.dispose());
