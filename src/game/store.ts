@@ -29,11 +29,13 @@ export interface Save {
   team: string[];
   wins: number;
   losses: number;
+  swarmWins: number;
+  swarmLosses: number;
 }
 
 const KEY = 'schwarm-save-v1';
 
-const fresh = (): Save => ({ v: 1, name: '', feathers: 0, birds: {}, team: [], wins: 0, losses: 0 });
+const fresh = (): Save => ({ v: 1, name: '', feathers: 0, birds: {}, team: [], wins: 0, losses: 0, swarmWins: 0, swarmLosses: 0 });
 
 function sanitize(raw: unknown): Save {
   const base = fresh();
@@ -59,6 +61,8 @@ function sanitize(raw: unknown): Save {
     team: (Array.isArray(r.team) ? r.team : []).filter((id) => birds[id]).slice(0, TEAM_SIZE),
     wins: Math.max(0, Math.floor(Number(r.wins) || 0)),
     losses: Math.max(0, Math.floor(Number(r.losses) || 0)),
+    swarmWins: Math.max(0, Math.floor(Number(r.swarmWins) || 0)),
+    swarmLosses: Math.max(0, Math.floor(Number(r.swarmLosses) || 0)),
   };
 }
 
@@ -225,6 +229,24 @@ export function applyBattle(won: boolean, teamIds: string[], foeAvgLevel: number
   return { won, feathers, xp, ups };
 }
 
+/** Belohnung nach einer Schwarmschlacht: Federn und etwas Erfahrung für alle Vögel. */
+export function applySwarm(won: boolean): BattleReward {
+  const xp = won ? 12 : 5;
+  const feathers = won ? 30 : 10;
+  const birds = { ...state.birds };
+  const ups: BattleReward['ups'] = [];
+  for (const b of Object.values(state.birds)) {
+    const grown = applyXp(b.level, b.xp, xp);
+    if (grown.ups > 0) ups.push({ id: b.id, from: b.level, to: grown.level });
+    birds[b.id] = { ...b, level: grown.level, xp: grown.xp };
+  }
+  commit({
+    ...state, birds, feathers: state.feathers + feathers,
+    swarmWins: state.swarmWins + (won ? 1 : 0), swarmLosses: state.swarmLosses + (won ? 0 : 1),
+  });
+  return { won, feathers, xp, ups };
+}
+
 export function replaceSave(raw: unknown) {
   commit(sanitize(raw));
 }
@@ -279,5 +301,7 @@ export function trophies(save: Save): Trophy[] {
     t('win', 'Erster Sieg', 'Gewinne einen Kampf', save.wins, 1),
     t('pro', 'Arena-Profi', 'Gewinne 10 Kämpfe', save.wins, 10),
     t('coach', 'Trainer', 'Bringe einen Vogel auf Stufe 10', maxLevel, 10),
+    t('swarm', 'Schwarmführer', 'Gewinne eine Schwarmschlacht', save.swarmWins, 1),
+    t('swarm5', 'Herr der Lüfte', 'Gewinne 5 Schwarmschlachten', save.swarmWins, 5),
   ];
 }

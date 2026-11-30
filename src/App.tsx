@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import type { SightingResult } from './game/store';
 import { AddSighting, Reveal } from './ui/AddSighting';
-import { Arena, type BattleSetup } from './ui/Arena';
+import { Arena, type BattleSetup, type SwarmMatch } from './ui/Arena';
 import { BattleScreen } from './ui/Battle';
 import { BirdDetail } from './ui/BirdDetail';
 import { Collection } from './ui/Collection';
 import { Icon } from './ui/common';
 import { Profile } from './ui/Profile';
+import { SwarmScreen } from './ui/Swarm';
 
 type Tab = 'sammlung' | 'arena' | 'profil';
 
@@ -36,6 +37,7 @@ export default function App() {
   const [adding, setAdding] = useState<{ preset?: string } | null>(null);
   const [reveal, setReveal] = useState<SightingResult | null>(null);
   const [battle, setBattle] = useState<BattleSetup | null>(null);
+  const [swarm, setSwarm] = useState<SwarmMatch | null>(null);
 
   useEffect(() => {
     if (location.hash.includes('duell=')) clearHash();
@@ -57,7 +59,7 @@ export default function App() {
   return (
     <div className="app">
       {tab === 'sammlung' && <Collection onOpen={setDetail} onAdd={() => setAdding({})} />}
-      {tab === 'arena' && <Arena key={challenge ?? 'arena'} onBattle={setBattle} challenge={challenge} onChallengeUsed={() => setChallenge(null)} />}
+      {tab === 'arena' && <Arena key={challenge ?? 'arena'} onBattle={setBattle} onSwarm={setSwarm} challenge={challenge} onChallengeUsed={() => setChallenge(null)} />}
       {tab === 'profil' && <Profile />}
 
       <nav className="tabbar" aria-label="Hauptnavigation">
@@ -96,6 +98,7 @@ export default function App() {
         />
       )}
       {battle && <BattleScreen setup={battle} onExit={() => setBattle(null)} />}
+      {swarm && <SwarmScreen match={swarm} onExit={() => setSwarm(null)} />}
     </div>
   );
 }
