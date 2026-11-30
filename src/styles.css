@@ -88,6 +88,7 @@ img { display: block; }
   border-radius: 17px; background: var(--accent); color: #fff; font-size: 17px; font-weight: 600; letter-spacing: -0.01em;
   transition: transform 0.18s var(--ease), opacity 0.2s;
 }
+.btn svg { flex: none; }
 .btn:active:not(:disabled) { transform: scale(0.965); }
 .btn:disabled { opacity: 0.38; }
 .btn.secondary { background: color-mix(in srgb, var(--accent) 13%, transparent); color: var(--accent); }
@@ -275,6 +276,9 @@ img { display: block; }
 .level-num.flash { animation: flash 0.9s var(--ease); }
 @keyframes flash { 30% { transform: scale(1.25); color: var(--accent); } }
 .level-xp { flex: 1; display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--text2); font-weight: 500; }
+.train-note { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin-top: 12px; padding: 11px 13px; border-radius: 15px; background: var(--fill); font-size: 13px; line-height: 1.4; color: var(--text2); }
+.train-note.ready { background: color-mix(in srgb, #30b65a 13%, transparent); color: var(--text); }
+.train-note b { font-weight: 800; }
 .star-row { display: flex; align-items: center; gap: 10px; margin: 14px 0; font-size: 13px; color: var(--text2); }
 
 .stat { display: grid; grid-template-columns: 76px 1fr 44px; align-items: center; gap: 10px; padding: 5px 0; font-size: 14px; }

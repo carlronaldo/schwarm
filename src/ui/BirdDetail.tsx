@@ -2,8 +2,8 @@ import { useState, type CSSProperties } from 'react';
 import { SPECIES_BY_ID } from '../data/species';
 import { MOVE_UNLOCK, movesFor, RARITY, TYPE_INFO, TYPE_ORDER } from '../data/types';
 import { usePhotoUrl } from '../game/photos';
-import { MAX_LEVEL, nextStarAt, starsFor, statsOf, TEAM_SIZE, TRAIN_COST, xpForNext } from '../game/progression';
-import { removeSighting, toggleTeam, train, useSave, type Sighting } from '../game/store';
+import { MAX_LEVEL, nextStarAt, starsFor, statsOf, TEAM_SIZE, TRAIN_COST, TRAIN_PER_SIGHTING, xpForNext } from '../game/progression';
+import { getSave, removeSighting, toggleTeam, train, useSave, type Sighting } from '../game/store';
 import { BirdView } from './BirdView';
 import { formatDate, Icon, RarityBadge, StarRow, TypeBadge } from './common';
 
@@ -57,7 +57,8 @@ export function BirdDetail({ id, onClose, onAdd }: { id: string; onClose(): void
   const weakTo = TYPE_ORDER.filter((t) => TYPE_INFO[t].strong.includes(sp.type));
 
   const doTrain = () => {
-    if (train(id) > 0) {
+    const before = owned?.level;
+    if (train(id) && getSave().birds[id]?.level !== before) {
       setLevelFlash(true);
       setTimeout(() => setLevelFlash(false), 900);
     }
@@ -104,7 +105,7 @@ export function BirdDetail({ id, onClose, onAdd }: { id: string; onClose(): void
                   </span>
                 </div>
                 <div className="actions">
-                  <button className="btn" onClick={doTrain} disabled={save.feathers < TRAIN_COST || owned.level >= MAX_LEVEL}>
+                  <button className="btn" onClick={doTrain} disabled={owned.trainings <= 0 || save.feathers < TRAIN_COST || owned.level >= MAX_LEVEL}>
                     <Icon name="bolt" size={18} /> Trainieren
                     <span className="cost"><Icon name="feather" size={14} stroke={2.2} />{TRAIN_COST}</span>
                   </button>
@@ -112,6 +113,26 @@ export function BirdDetail({ id, onClose, onAdd }: { id: string; onClose(): void
                     {inTeam ? <><Icon name="check" size={18} stroke={2.4} /> Im Team</> : 'Ins Team'}
                   </button>
                 </div>
+                {owned.level < MAX_LEVEL && (
+                  <div className={`train-note ${owned.trainings > 0 ? 'ready' : ''}`}>
+                    {owned.trainings > 0 ? (
+                      <span>
+                        <b>{owned.trainings}</b> {owned.trainings === 1 ? 'Trainingseinheit' : 'Trainingseinheiten'} frei – verdient durch deine Sichtungen.
+                        {save.feathers < TRAIN_COST && ` Dir fehlen aber Federn (${TRAIN_COST} je Training).`}
+                      </span>
+                    ) : (
+                      <>
+                        <span>
+                          Trainieren kannst du erst, wenn du diese Art wieder gesehen hast. Jedes neue Foto als Beleg schaltet {TRAIN_PER_SIGHTING}{' '}
+                          Trainingseinheiten frei.
+                        </span>
+                        <button className="link" onClick={() => onAdd(id)}>
+                          <Icon name="camera" size={16} /> Sichtung belegen
+                        </button>
+                      </>
+                    )}
+                  </div>
+                )}
                 {!inTeam && save.team.length >= TEAM_SIZE && <p className="hint">Dein Team ist voll. Tausche in der Arena einen Platz.</p>}
               </section>
 

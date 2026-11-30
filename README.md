@@ -11,7 +11,7 @@ Schwarm ist eine Web-App, die sich wie eine App auf dem Homescreen installieren 
 - **3D-Figuren** – Jede Art wird aus einem Steckbrief (Körperbau und Gefiederfarben) als 3D-Figur erzeugt. Es werden keine Modelle geladen.
 - **Duell** – Rundenkämpfe mit einem Team aus drei Vögeln: Training gegen wilde Trupps, Duell gegen das Team eines Freundes (per Link oder Code) oder zu zweit an einem Gerät.
 - **Schwarmschlacht** – Die ganze Sammlung kämpft gemeinsam gegen einen anderen Schwarm. Jede Sichtung ist ein Vogel (höchstens 6 je Art, 120 insgesamt). Jeder Typ hat eine Rolle (Bollwerk, Sturzjäger, Fernkämpfer …); man wählt eine von drei Taktiken und setzt einmal den Schlachtruf ein, der Rest läuft von selbst.
-- **Aufwerten** – Erfahrung aus Kämpfen und Sichtungen, Training mit Federn, neue Aktionen ab Stufe 3 und 6.
+- **Aufwerten** – Erfahrung aus Kämpfen und Sichtungen, neue Aktionen ab Stufe 3 und 6. Trainieren (kostet Federn) geht nur, wenn man die Art erneut gesehen und mit einem neuen Foto belegt hat: Jede weitere Sichtung schaltet 3 Trainingseinheiten frei. Dasselbe Foto zählt für eine Art nur einmal.
 - **Profil** – Sammlerrang, Trophäen, Sicherung und Wiederherstellung der Sammlung als Datei.
 
 ## Entwickeln

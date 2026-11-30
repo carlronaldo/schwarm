@@ -65,6 +65,19 @@ export async function shrinkImage(file: Blob, max = 1280, quality = 0.82): Promi
   );
 }
 
+/** Fingerabdruck eines Fotos – damit dasselbe Bild nicht zweimal als Beleg dient. */
+export async function photoFingerprint(blob: Blob): Promise<string> {
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  if (globalThis.crypto?.subtle) {
+    const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+    return Array.from(digest.slice(0, 16), (b) => b.toString(16).padStart(2, '0')).join('');
+  }
+  // Ohne sichere Verbindung (z. B. Test im WLAN über http) steht SHA-256 nicht bereit
+  let h = 2166136261;
+  for (let i = 0; i < bytes.length; i++) h = Math.imul(h ^ bytes[i], 16777619);
+  return `f${(h >>> 0).toString(16)}-${bytes.length}`;
+}
+
 export function usePhotoUrl(id: string | undefined): string | undefined {
   const [url, setUrl] = useState<string>();
   useEffect(() => {
